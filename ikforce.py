@@ -206,6 +206,8 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=4000, help="Headless 总步数")
     parser.add_argument("--no_nullspace", action="store_true", help="关闭零空间姿势任务（对照用）")
     args = parser.parse_args()
+    if args.headless and args.steps < 1:
+        parser.error('--steps must be positive')
 
     # 零空间开关：全局标志，传给每步求解
     USE_NULLSPACE = not args.no_nullspace
@@ -321,13 +323,19 @@ def main() -> None:
         for arm in arms:
             side = arm["side"]
             arr = np.array(errs[side])
-            settle = np.mean(arr[hold_steps - settle_window:hold_steps]) * 1000   # 稳态保持误差 (mm)
-            mean_err = np.mean(arr[hold_steps:]) * 1000
-            max_err = np.max(arr[hold_steps:]) * 1000
-            posture_mean = np.mean(posture[side][hold_steps:])
+            hold = arr[:hold_steps]
+            tracking = arr[hold_steps:]
+            hold_mm = np.mean(hold[-settle_window:]) * 1000
+            hold_label = "稳态保持" if len(hold) == hold_steps else "保持阶段末段"
+            if tracking.size:
+                track_summary = (
+                    f"跟踪误差 均值={np.mean(tracking)*1000:.2f} mm 最大={np.max(tracking)*1000:.2f} mm "
+                    f"| 姿势偏差 均值={np.mean(posture[side][hold_steps:]):.4f} rad"
+                )
+            else:
+                track_summary = "尚无跟踪阶段样本"
             print(
-                f"[{side}] 稳态保持={settle:.2f} mm | 跟踪误差 均值={mean_err:.2f} mm 最大={max_err:.2f} mm "
-                f"| 姿势偏差 均值={posture_mean:.4f} rad "
+                f"[{side}] {hold_label}={hold_mm:.2f} mm | {track_summary} "
                 f"| 力矩饱和次数={sat_ratio[side]}/{args.steps}"
             )
         print("完成。")

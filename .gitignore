@@ -24,3 +24,6 @@ Zhao2024_translation.html
 # ---- 系统 ----
 Thumbs.db
 .DS_Store
+
+# Converted visual mesh cache
+/ros2_visual_meshes/.cache/

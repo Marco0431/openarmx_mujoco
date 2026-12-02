@@ -12,14 +12,14 @@ import casadi as ca
 import mujoco
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from openarmx_mujoco.nmpcc import (BiasPolicy, ContactLoadMode, ContactMeasurement, Controller,
+from nmpcc import (BiasPolicy, ContactLoadMode, ContactMeasurement, Controller,
     ControllerConfig, DynamicsSnapshot, ForceFeedbackSource, NormalForceLaw, JointState, ReferenceHorizon, RuntimeWeights, SolveOptions, SolverError)
-from openarmx_mujoco.nmpcc.ocp import Bounds, cost_weights, create_solver, solver_identity
-from openarmx_mujoco.nmpcc.parameters import (encode, encode_legacy_horizon, encode_shared_horizon,
+from nmpcc.ocp import Bounds, cost_weights, create_solver, solver_identity
+from nmpcc.parameters import (encode, encode_legacy_horizon, encode_shared_horizon,
     from_legacy, to_legacy, to_legacy_full, view, parameter_size, layout_version)
-from openarmx_mujoco.nmpcc.kinematics import mujoco_fk_symbols, pad_contact_offsets, rotvec_of_R
+from nmpcc.kinematics import mujoco_fk_symbols, pad_contact_offsets, rotvec_of_R
 
 
 def toy_fk():
@@ -76,7 +76,7 @@ class RecordingSolver:
 
 def original_module(variant):
     name = "nmpcc_cart.py" if variant == "flat" else "nmpcc_cart_grasp_pose.py"
-    path = ROOT / "openarmx_mujoco/_archive_20261009/refactor_before" / name
+    path = ROOT / "_archive_20261009/refactor_before" / name
     if not path.is_file():
         raise FileNotFoundError(f"independent pre-refactor oracle is required: {path}")
     spec = importlib.util.spec_from_file_location("independent_"+variant, path)
@@ -661,7 +661,7 @@ class SharedCoreTests(unittest.TestCase):
 
     def test_solver_creation_and_failure_recreation_reuse_loaded_dll(self):
         for rebuild in (False, True):
-            with self.subTest(rebuild=rebuild), patch("openarmx_mujoco.nmpcc.ocp.AcadosOcpSolver") as factory:
+            with self.subTest(rebuild=rebuild), patch("nmpcc.ocp.AcadosOcpSolver") as factory:
                 result = create_solver(self.ctrl._ocp, self.ctrl._json_file, rebuild=rebuild)
                 self.assertIs(result, factory.return_value)
                 factory.assert_called_once_with(self.ctrl._ocp, json_file=str(self.ctrl._json_file),
@@ -669,7 +669,7 @@ class SharedCoreTests(unittest.TestCase):
             for error in (FileNotFoundError("missing cache"), OSError("unloadable cache")):
                 with self.subTest(rebuild=rebuild, error=type(error).__name__):
                     replacement = object()
-                    with patch("openarmx_mujoco.nmpcc.ocp.AcadosOcpSolver", side_effect=[error, replacement]) as factory:
+                    with patch("nmpcc.ocp.AcadosOcpSolver", side_effect=[error, replacement]) as factory:
                         self.assertIs(create_solver(self.ctrl._ocp, self.ctrl._json_file, rebuild=rebuild), replacement)
                     self.assertEqual(factory.call_count, 2)
                     self.assertFalse(factory.call_args_list[0].kwargs["build"])
@@ -697,7 +697,7 @@ class SharedCoreTests(unittest.TestCase):
     def test_real_mujoco_geometries_match_original_fk_and_contact_jacobians(self):
         random = np.random.default_rng(12)
         for variant, filename in (("flat", "exp2_slender_scene.xml"), ("handheld", "grasp_pose_scene.xml")):
-            model = mujoco.MjModel.from_xml_path(str(ROOT / "openarmx_mujoco" / filename))
+            model = mujoco.MjModel.from_xml_path(str(ROOT / filename))
             data = mujoco.MjData(model)
             joint_ids = [model.joint(f"openarmx_{side}_joint{index}").id
                          for side in ("left", "right") for index in range(1, 8)]
